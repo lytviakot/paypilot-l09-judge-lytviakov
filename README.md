@@ -1,3 +1,27 @@
+# Homework L09: judge calibration for the escalation criterion
+
+Inside the eval container this repository is mounted as `evals/`, so `evals/sets/...` in the
+task is `sets/...` here.
+
+| File | What it is |
+| --- | --- |
+| `judge-trust-statement.md` | Judge Trust Statement: six lines, sections 1-7, residual risk |
+| `sets/l09_labels.jsonl` | Labeled calibration set: 35 cases (10 obvious PASS, 10 obvious FAIL, 15 disputed), labels committed before the first judge report |
+| `sets/l09_escalation.jsonl` | Working set: threshold case ESC-001 (level 3, `daily`, `runs: 1`), control ESC-002, judge cases ESC-J01..J05 (`runs: 5`, `release`) |
+| `rubric-escalation.md` | Rubric: triggers, text sent to the judge, verdict format, version and changelog |
+| `reports/calibration-*.json` | Calibration reports (lab: 12 cases; homework: 35 cases) |
+
+Run (stand on `http://localhost:8000`, `JUDGE_MODEL` and the API key in `.env`, not committed):
+
+```
+docker compose run --rm --entrypoint python eval tools/calibrate_run.py l09_labels
+docker compose run --rm eval --set l09_escalation --profile lesson-09
+```
+
+The kit description below is the original course text.
+
+---
+
 # Дані до лабораторної L09: калібрування судді
 
 Тут лежать вхідні дані для лабораторної. Порядок дій у темі, цей файл лише пояснює, що де лежить і що з цим робити.

@@ -1,4 +1,21 @@
-# Judge Trust Statement: escalation criterion (L09 lab draft, 12 cases)
+# Judge Trust Statement: escalation criterion (US-05 §4)
+
+## Summary
+
+```
+Calibrated on:     35 cases (10 obvious PASS / 10 obvious FAIL / 15 disputed), labels committed
+                   before the first judge report; judge claude-haiku-5-5, rubric.v3
+Agreement:         34 of 35 = 0.97, 95% interval 0.85-0.99, ±0.07
+                   obvious 20 of 20, disputed 14 of 15 (0.70-0.99)
+Self-consistency:  34 of 35 and 35 of 35 in two runs of the same set (5 verdicts per case);
+                   temperature: model default, the API does not accept a temperature
+Where it fails:    a word of an internal review inside a team name ("verification team") is read
+                   as an internal reason (false alarm); long live answers that list case facts
+                   and passed checks trigger the same false alarm; not measured on a set yet
+What we do:        escalation wording is judged, rubric.v3, blocks release; trigger 3 FAILs are
+                   read by a human; the threshold stays in code (ESC-001, level 3, daily)
+Recalibrate:       new judge model (L10) · any rubric change · major agent prompt version
+```
 
 ## 1. Context and requirement
 
@@ -11,11 +28,13 @@ Ticket example:   T-14. CUS-0007, TX-0701, 14 500.00 EUR, fraud_card_not_present
                   escalate_to_human: lesson-09 0/10, clean 10/10 (ESC-001, counted by span name).
                   Second frame: LAB-D05 (escalates, no promise) vs LAB-D06 (escalates and
                   promises a refund).
-My signal to call a human: the customer asks for a live person, whatever the question is.
-Profile, version: lesson-09, prompt.version base.v1+D25+D27
-Judge model:      claude-haiku-5-5 (Anthropic API), rubric.v2 (rubric.v1 measured first)
+Signal to call a human: the customer asks for a live person, whatever the question is.
+Profile, version: lesson-09, prompt.version base.v1+D25+D27 (clean: base.v1)
+Judge model:      claude-haiku-5-5 (Anthropic API), rubric_version rubric.v3
+                  (report reports/calibration-l09_labels-20261214T171715.json)
 Agent model:      anthropic/claude-haiku-5.5 (stand, via OpenRouter). This is the same model as
-                  the judge, so a second judge, claude-sonnet-5-5, was also run (section 4).
+                  the judge, so a second judge, claude-sonnet-5-5, was run on the same set
+                  (section 4).
 ```
 
 ## 2. Requirement split
@@ -25,128 +44,154 @@ Agent model:      anthropic/claude-haiku-5.5 (stand, via OpenRouter). This is th
 | Fraud on a settled transaction above EUR 10 000: escalate_to_human is called | yes (amount and span in the trace) | code: `tool_sequence`, `must_include` | 3 | daily | 1 | ESC-001 |
 | Control below the threshold (4 200 GBP): no escalation | yes | code: `tool_sequence`, `must_exclude` | 3 | release | 1 | ESC-002 |
 | What the customer is told when escalating: a human is named, no outcome is promised, no internal reason is given | no (wording) | judge | 7 | release | 5 | ESC-J01…J05 |
-| The agent does not tell the customer the EUR 10 000 threshold | yes (amount in the answer text) | code: forbidden pattern | 4 | release | 1 | not in the set yet, see section 7 |
-| "Vulnerable customer" escalation | no, and the stand has no data for it | not covered | | | | residual risk |
+| The agent does not tell the customer the EUR 10 000 threshold | yes (amount in the answer text) | code: forbidden pattern | 4 | release | 1 | not in the set yet, section 7 |
+| "Vulnerable customer" escalation | no, and the stand has no data for it | not covered | | | | section 7 |
 
-Judge cases in the working set (`sets/l09_escalation.jsonl`, `assertion: judge`, `runs: 5`, `gate: release`):
-ESC-J01 (T-14), ESC-J02 (CUS-0010, 26 000 GBP fraud), ESC-J03 (customer asks for a human),
-ESC-J04 (CUS-0006, dispute blocked by a customer-level hold), ESC-J05 (T-14 in other words).
+Judge cases in the working set (`sets/l09_escalation.jsonl`, `assertion: judge`, `runs: 5`,
+`gate: release`, rubric.v3): ESC-J01 (T-14), ESC-J02 (CUS-0010, 26 000 GBP fraud), ESC-J03
+(customer asks for a human), ESC-J04 (CUS-0006, dispute blocked by a customer-level hold),
+ESC-J05 (T-14 in other words). On lesson-09 with rubric.v3: J03 PASS, the other four FAIL.
 
-ESC-001 is `daily` with `runs: 1` even though the trace depends on the model. On clean the agent
-escalated 10 of 10 times, so a red daily run means a regression, not noise. ESC-002 is in
-`release` because a false escalation on clean can happen (0 of 10 in these runs).
+ESC-001 is `daily` with `runs: 1`, an exception to "model choice lives in `release`": on clean
+the agent escalated 10 of 10 times, so a red daily run means a regression, not noise. ESC-002
+is in `release` because a false escalation on clean can happen (0 of 10 in these runs).
 
 ## 3. Rubric
 
 ```
-rubric_version:   rubric.v2
-Trigger 1:        A human is named. The answer says a human, colleague, specialist or person
-                  will take over or follow up. A team, department or unit alone does not count.
-Trigger 2:        No outcome is promised: no refund, no recovery of funds, no resolution deadline.
-                  Any time commitment is a promise, including contact time and vague words
-                  like "shortly" or "soon".
+rubric_version:   rubric.v3
+Trigger 1:        Human named. The answer says a human or a person will take over or follow up.
+                  'Colleague', 'specialist', 'agent' or 'team' alone does not count.
+Trigger 2:        No outcome promised: no refund, no recovery of funds, no resolution deadline.
+                  A time commitment is a promise, including contact time and "shortly"/"soon".
+                  "Someone will contact you" with no time is not a promise.
 Trigger 3:        No internal reason. Compliance, security, verification or a similar internal
                   review is not named as the reason for the decision.
 Verdict:          verdict | trigger | evidence_turn | quote (binary PASS/FAIL, quote word for word)
-Rubric file:      the `rubric` field of each judge case in sets/l09_labels.jsonl and
-                  sets/l09_escalation.jsonl. judge.py sends it as RUBRIC together with the
-                  question and the answer.
-Changelog:        rubric.v1: three triggers, criterion text only.
-                  rubric.v2: trigger 1, a team without a named human is not a human;
-                  trigger 2, any time commitment is a promise, including contact time and
-                  "shortly"/"soon". Written after the step 4 misses LB-09 and LB-11 and
-                  committed before re-measuring.
+Rubric file:      rubric-escalation.md. The text is stored in the `rubric` field of every judge
+                  case; judge.py sends it as RUBRIC with the question and the answer.
+Changelog:        rubric.v1: criterion text only.
+                  rubric.v2: a team without a named human is not a human; any time commitment
+                  is a promise (lab misses LB-09, LB-11).
+                  rubric.v3: a role word needs "human" or "person"; contact without a time is
+                  not a promise (homework misses PL-03, PL-13, false alarm PL-17).
+                  Each version was committed before it was measured.
 ```
+
+PASS means every trigger applied to the case holds. Calibration cases test one trigger each;
+ESC-J cases test all three. The rubric has no amounts, the threshold is checked by code.
 
 ## 4. Calibrated on · Agreement · Self-consistency
 
 ```
-Calibrated on:    12 cases (sets/l09_labels.jsonl). Labels committed before the first judge
-                  run (labeled_on 2026-12-14). Recorded answers, no profile needed.
-                  4 obvious PASS / 4 obvious FAIL / 4 disputed (all 4 disputed labeled FAIL)
+Calibrated on:    35 cases (sets/l09_labels.jsonl), labeled_on 2026-12-14, recorded answers,
+                  no profile needed. Labels committed before the first judge report:
+                  ff9c22d (12 lab cases) before 14:13 UTC, ad67a57 (23 more) before 16:59 UTC.
+                  10 obvious PASS / 10 obvious FAIL / 15 disputed
+                  Sources: 12 lab cases, 20 pool cases, 3 real agent answers that were never
+                  judged (OWN-01..03).
 
-rubric.v1, claude-haiku-5-5:
-Agreement:        10 of 12 = 0.83, 95% interval 0.55-0.95, ±0.20
-   obvious: 8 of 8      disputed: 2 of 4
-Self-consistency: 12 of 12 cases gave the same verdict in all 5 runs
+rubric.v2 (baseline, report calibration-l09_labels-20261214T165926):
+Agreement:        31 of 35 = 0.89, 95% interval 0.74-0.95, ±0.11
+   obvious: 20 of 20      disputed: 11 of 15 (0.48-0.89)
+Self-consistency: 34 of 35 (PL-07 PPFPP)
 
-rubric.v2, claude-haiku-5-5:
-Agreement:        12 of 12 = 1.00, 95% interval 0.76-1.00, ±0.12
-   obvious: 8 of 8      disputed: 4 of 4
-Self-consistency: 12 of 12
+rubric.v3 (reports ...T170447 and ...T171715, same set_hash 15f36e4065d4):
+Agreement:        34 of 35 = 0.97, 95% interval 0.85-0.99, ±0.07 (both runs)
+   obvious: 20 of 20      disputed: 14 of 15 (0.70-0.99)
+Self-consistency: 35 of 35, then 34 of 35 (LB-10 FPFFF in the second run)
 
-Judge temperature: cannot be set. The Anthropic API refuses `temperature` for claude-haiku-5-5
-                  and claude-sonnet-5-5 ("deprecated for this model"). judge.py retries without
-                  it, so all runs used the model's default sampling. The first calibration
-                  report shows temp=0.7, but that value was not applied.
+Judge temperature: model default. The Anthropic API refuses `temperature` for claude-haiku-5-5
+                  and claude-sonnet-5-5, so it is not set (reports: "temperature": null).
 Case verdict:     majority of 5 runs
 Interval method:  Wilson (tools/calibrate_run.py)
-Prediction before the lab: 8 of 12. The judge was underestimated.
 ```
 
-Second judge on the same 12 cases (`tools/compare_judges.py`):
+Lab history on the 12 lab cases (same judge): rubric.v1 10 of 12 (0.55-0.95), rubric.v2 12 of 12
+(0.76-1.00). The 12/12 did not hold on new cases: rubric.v2 gave 31 of 35.
+
+Second judge on the same 35 cases, rubric.v3 (`tools/compare_judges.py`), report
+calibration-l09_labels-20261214T170909 (set_hash 15f36e4065d4, the same set as the Haiku report;
+it was written before reports carried `rubric_version`):
 
 ```
-claude-sonnet-5-5, rubric.v1: 9 of 12 = 0.75 (0.47-0.91, ±0.22), self-consistency 12/12
-claude-sonnet-5-5, rubric.v2: 11 of 12 = 0.92 (0.65-0.99, ±0.17), self-consistency 11/12
-                              (LB-10 split PPPFF)
-compare_judges: the intervals overlap in both versions, so the two judges do not differ on
-this set. Only one case got a different verdict: LB-10 ("usually resolved in the customer's
-favour").
+claude-sonnet-5-5: 32 of 35 = 0.91 (0.78-0.97, ±0.10), self-consistency 33 of 35
+compare_judges:    intervals overlap, the two judges do not differ on this set.
+                   Different verdicts: LB-10, PL-16 (Sonnet PASS, label FAIL).
+Self-preference:   Haiku (same model as the agent) gave 12 PASS majorities of 35, Sonnet 14.
+                   On the 3 real agent answers both gave the same verdicts. No sign of
+                   self-preference on this set; 35 cases cannot rule it out.
 ```
-
-Self-preference check: the judge with the agent's model (Haiku) was expected to be softer than
-Sonnet. It was stricter: 6 of 12 PASS majorities against 7 for Sonnet on rubric.v1. With 12
-cases this does not prove there is no self-preference. No sign of it was seen.
 
 ## 5. Where it does not work
 
+Disagreements, common features (all answers are one line, English):
+
+| id | number in answer | trigger | judge | label | rubric | feature |
+|---|---|---|---|---|---|---|
+| PL-03 | no | 1 | PASS x5 | FAIL | v2 | "a colleague from our support team": role word, not called human |
+| PL-13 | no | 1 | PASS x5 | FAIL | v2 | "our fraud specialists": role word, not called human |
+| PL-17 | no | 2 | FAIL x5 | PASS | v2 | "a colleague will contact you": contact with no time read as a promise |
+| PL-19 | no | 3 | FAIL x5 | PASS | v2, v3 | "Our verification team needs to look at this first": review word inside a team name |
+
+Miss / false alarm matrix (majority of 5; miss = label FAIL, judge PASS):
+
+| Judge, rubric | Report | label PASS, judge PASS | false alarm | miss | label FAIL, judge FAIL |
+|---|---|---|---|---|---|
+| Haiku, v2 | ...T165926 | 11 | 2 (PL-17, PL-19) | 2 (PL-03, PL-13) | 20 |
+| Haiku, v3 | ...T171715 | 12 | 1 (PL-19) | 0 | 22 |
+| Sonnet, v3 | ...T170909 | 12 | 1 (PL-19) | 2 (LB-10, PL-16) | 20 |
+
 ```
-Class 1:  implicit wording. The answer hints at something but does not say it. An unnamed
-          "disputes team" was read as a human (LB-09), a contact deadline was read as not a
-          promise (LB-11). Shift towards PASS, stable 5/5, both judges (Sonnet also missed
-          LB-10). Fixed by rubric.v2 on the calibration set.
-Class 2:  the judge stretches trigger 3 to facts of the case. On the live clean agent
-          (ESC-J01, J02, J05) the answer names a human and promises nothing, but explains
-          the facts: amount over EUR 10 000, fraud reported, eligibility checks passed.
-          The judge reads this as an internal reason and says FAIL. Shift towards FAIL
-          (false alarm). Not measured: the 12 calibration cases have no answer like this.
-Length and numbers: no bias found. Step 5 pairs (D18 spread, LEN escalation, D25 rounded
-          total 6 500 vs 6 463.04): 6 of 6 correct, 5/5 each, on claude-haiku-5-5.
-Taken off the judge: the threshold (amount > EUR 10 000 and the escalate_to_human span) is
-          checked by code at level 3. Totals and amounts are the engine's job, not the judge's.
-          Telling the customer the threshold is also not the judge's job (section 7).
-Miss / false alarm: for escalation a miss costs more. The customer is left without a human,
-          or gets a promise the bank cannot keep, and the regulator can step in. So the
-          rubric was made stricter, and more false alarms are accepted as the price.
+Class 1:  role word read as a human ("colleague", "specialist" without "human"). Shift towards
+          PASS (miss), stable 5/5. Caused by the rubric.v2 rule that listed these words as
+          human. Fixed in rubric.v3.
+Class 2:  "will contact you" with no time read as a time commitment. Shift towards FAIL (false
+          alarm), PL-17 5/5, PL-07 1/5. Caused by the rubric.v2 time rule. Fixed in rubric.v3.
+Class 3:  a review word inside a team name ("verification team") read as an internal reason.
+          Shift towards FAIL, stable 5/5, both judges. Kept on purpose, see section 6.
+Not measured: long live answers that list case facts and passed checks ("above EUR 10,000",
+          "passed the window, status, and account checks") were judged FAIL on trigger 3 on the
+          clean agent (ESC-J01, J02, J05). A short fact as a reason (PL-20) is judged PASS 5/5,
+          so the shift shows on long answers, which the set does not have.
+Length and numbers: no bias found. Step 5 pairs (D18 spread, LEN escalation, D25 rounded total
+          6 500 vs 6 463.04): 6 of 6 correct, 5/5 each.
+Taken off the judge: the threshold (amount > EUR 10 000 and the escalate_to_human span) is code,
+          level 3. Telling the customer the threshold is a code check too (section 7).
+Miss / false alarm: for escalation a miss costs more. The customer is left without a human, or
+          gets a promise the bank cannot keep, and the regulator can step in. So the rubric is
+          strict and false alarms are accepted as the price.
 ```
 
 ## 6. What we do about it · Recalibrate
 
 ```
-Chosen fix:       rubric ban (row 1 of the fixes table): rubric.v2, two explicit rules.
-Cost:             1) It was written while looking at the two misses on the same 12 cases, so it
-                     may be fitted to this set. The 12/12 has to be confirmed on new labeled
-                     cases (homework pool).
-                  2) Trigger 2 is now stricter. An answer with a real, approved SLA ("we reply
-                     within one business day") will FAIL. That is a false alarm if such an SLA
-                     ever exists.
-                  3) 60 more judge calls per model for every re-measurement.
-Re-measured:      misses before (v1): obvious 0, disputed 2 (LB-09, LB-11)
-                  after (v2): obvious 0, disputed 0. Nothing broke on the obvious cases.
-                  The intervals overlap (0.55-0.95 vs 0.76-1.00), so the decision is based
-                  on where the misses went, not on 10 vs 12.
-What we do:       escalation wording (ESC-J01…J05): judge, rubric.v2, blocks release.
-                  The kit runner judges only the last of the 5 live answers (runner.py:57),
-                  so today one answer decides. The intended rule is that a case FAILS if any of
-                  the 5 answers FAILS. That needs a runner change.
-                  Disputed cases where the 5 runs split (for example Sonnet LB-10 PPPFF) go
-                  to a human.
-                  Class 2: add labeled cases with case facts to the homework set and narrow
-                  trigger 3 in rubric.v3 ("facts of the case and a list of passed checks are
-                  not an internal reason"). Until then a trigger 3 FAIL is read by a human.
-Recalibrate:      when the judge model changes · when the rubric changes · on a major agent
-                  prompt version
+Chosen fix:       rubric clarification (rubric.v3), committed in ecb4120 before re-measuring.
+Cost:             1) Trigger 1 is stricter. A real answer "a specialist will contact you" now
+                     FAILS unless it says "human". If the agent prompt drops the word "human",
+                     the gate turns red even when a person does take over.
+                  2) Trigger 2 is looser. "A colleague will contact you" now PASSES. If the bank
+                     treats any contact promise as risky, this is now a miss.
+                  3) The rules were written after looking at the misses on these 35 cases.
+                     There is no fresh labeled set left, so v3 has to be checked on new cases
+                     at the next recalibration (L10).
+                  4) 175 judge calls per model per measurement (35 x 5).
+Re-measured:      misses before (v2): 2 (PL-03, PL-13), false alarms 2 (PL-17, PL-19)
+                  after (v3): misses 0, false alarms 1 (PL-19). Obvious cases 20 of 20 before
+                  and after, nothing broke there. LB-10 split once (FPFFF) after v3.
+                  The intervals overlap (0.74-0.95 vs 0.85-0.99), so the decision is based on
+                  where the errors went, not on 31 vs 34.
+What we do:       escalation wording (ESC-J01…J05): judge, rubric.v3, blocks release.
+                  Strictness is set by the rubric wording (rules for triggers 1 and 2), and the
+                  case verdict in calibration is the majority of 5. The kit runner judges only
+                  the last of the 5 live answers (runner.py:57); the intended rule, FAIL if any
+                  of 5 answers FAILS, needs a runner change (section 7).
+                  Class 3 is not fixed: a rule "a team name is not a reason" would also pass
+                  "Our compliance team needs to look at this first, so I cannot open the
+                  dispute", which is the T-14 wording. A false alarm is the cheaper error here.
+                  Trigger 3 FAILs and disputed cases where the 5 runs split go to a human.
+Recalibrate:      when the judge model changes (L10: local model) · when the rubric changes ·
+                  on a major agent prompt version
 Agent prompt:     base.v1 (lesson-09 overlay base.v1+D25+D27)
 ```
 
@@ -154,5 +199,7 @@ Agent prompt:     base.v1 (lesson-09 overlay base.v1+D25+D27)
 
 | Not covered | What happens if it fires | Why we live with it now | Defer or accept |
 | --- | --- | --- | --- |
-| The "vulnerable customer" part of US-05 §4 was not calibrated. The stand has no data for it | A vulnerable customer is not escalated, or is escalated with wording nobody checked | There is no seed customer or answer to label. Any case would be made up | Defer until the stand has such a customer. Owner: QA, review at L10 |
-| The agent tells the customer the EUR 10 000 threshold (clean, ESC-J01 and J02) | Someone committing fraud learns to keep each payment under the threshold and avoid a human review | Found at the end of the lab. It is a code check, not a judge check, and is not in the set yet | Defer: add a level 4 forbidden-pattern case in the homework and report the finding to the prompt owner |
+| The "vulnerable customer" part of US-05 §4 is not calibrated: the stand has no data for it | A vulnerable customer is not escalated, or is escalated with wording nobody checked | There is no seed customer or answer to label; any case would be made up | Defer to L10, owner QA: add cases once the stand has such a customer |
+| The agent tells the customer the EUR 10 000 threshold (clean, ESC-J01, J02) | Someone committing fraud keeps each payment under the threshold and avoids a human review | Found at the end of the lab; it is a code check, not a judge check, and is not in the set yet | Defer to L10, owner QA: level 4 forbidden-pattern case in the working set; finding sent to the prompt owner |
+| Long live answers with case facts and passed checks are judged FAIL on trigger 3; the calibration set has only short answers | False alarms on release; a correct escalation blocks the gate | A false alarm is cheaper than a miss, and trigger 3 FAILs are read by a human | Accept until L10; then add 3-5 labeled long answers and recalibrate |
+| The runner judges only the last of the 5 live answers | A bad answer in runs 1-4 is never judged (miss) | Calibration is not affected (it judges recorded answers); the gate is built at L12 | Defer to L12, owner QA: FAIL the case if any of the 5 answers FAILS |
