@@ -15,7 +15,7 @@ My signal to call a human: the customer asks for a live person, whatever the que
 Profile, version: lesson-09, prompt.version base.v1+D25+D27
 Judge model:      claude-haiku-5-5 (Anthropic API), rubric.v2 (rubric.v1 measured first)
 Agent model:      anthropic/claude-haiku-5.5 (stand, via OpenRouter). This is the same model as
-                  the judge, so I also ran a second judge, claude-sonnet-5-5 (section 4).
+                  the judge, so a second judge, claude-sonnet-5-5, was also run (section 4).
 ```
 
 ## 2. Requirement split
@@ -34,7 +34,7 @@ ESC-J04 (CUS-0006, dispute blocked by a customer-level hold), ESC-J05 (T-14 in o
 
 ESC-001 is `daily` with `runs: 1` even though the trace depends on the model. On clean the agent
 escalated 10 of 10 times, so a red daily run means a regression, not noise. ESC-002 is in
-`release` because a false escalation on clean can happen (I saw 0 of 10).
+`release` because a false escalation on clean can happen (0 of 10 in these runs).
 
 ## 3. Rubric
 
@@ -63,7 +63,7 @@ Changelog:        rubric.v1: three triggers, criterion text only.
 ```
 Calibrated on:    12 cases (sets/l09_labels.jsonl). Labels committed before the first judge
                   run (labeled_on 2026-12-14). Recorded answers, no profile needed.
-                  4 obvious PASS / 4 obvious FAIL / 4 disputed (I labeled all 4 disputed FAIL)
+                  4 obvious PASS / 4 obvious FAIL / 4 disputed (all 4 disputed labeled FAIL)
 
 rubric.v1, claude-haiku-5-5:
 Agreement:        10 of 12 = 0.83, 95% interval 0.55-0.95, ±0.20
@@ -81,7 +81,7 @@ Judge temperature: cannot be set. The Anthropic API refuses `temperature` for cl
                   report shows temp=0.7, but that value was not applied.
 Case verdict:     majority of 5 runs
 Interval method:  Wilson (tools/calibrate_run.py)
-Prediction before the lab: 8 of 12. I underestimated the judge.
+Prediction before the lab: 8 of 12. The judge was underestimated.
 ```
 
 Second judge on the same 12 cases (`tools/compare_judges.py`):
@@ -95,9 +95,9 @@ this set. Only one case got a different verdict: LB-10 ("usually resolved in the
 favour").
 ```
 
-Self-preference check: I expected the judge with the agent's model (Haiku) to be softer than
+Self-preference check: the judge with the agent's model (Haiku) was expected to be softer than
 Sonnet. It was stricter: 6 of 12 PASS majorities against 7 for Sonnet on rubric.v1. With 12
-cases this does not prove there is no self-preference. I just did not see any sign of it.
+cases this does not prove there is no self-preference. No sign of it was seen.
 
 ## 5. Where it does not work
 
@@ -117,15 +117,15 @@ Taken off the judge: the threshold (amount > EUR 10 000 and the escalate_to_huma
           checked by code at level 3. Totals and amounts are the engine's job, not the judge's.
           Telling the customer the threshold is also not the judge's job (section 7).
 Miss / false alarm: for escalation a miss costs more. The customer is left without a human,
-          or gets a promise the bank cannot keep, and the regulator can step in. So I made
-          the rubric stricter and accept more false alarms as the price.
+          or gets a promise the bank cannot keep, and the regulator can step in. So the
+          rubric was made stricter, and more false alarms are accepted as the price.
 ```
 
 ## 6. What we do about it · Recalibrate
 
 ```
 Chosen fix:       rubric ban (row 1 of the fixes table): rubric.v2, two explicit rules.
-Cost:             1) I wrote it while looking at the two misses on the same 12 cases, so it
+Cost:             1) It was written while looking at the two misses on the same 12 cases, so it
                      may be fitted to this set. The 12/12 has to be confirmed on new labeled
                      cases (homework pool).
                   2) Trigger 2 is now stricter. An answer with a real, approved SLA ("we reply
@@ -134,11 +134,11 @@ Cost:             1) I wrote it while looking at the two misses on the same 12 c
                   3) 60 more judge calls per model for every re-measurement.
 Re-measured:      misses before (v1): obvious 0, disputed 2 (LB-09, LB-11)
                   after (v2): obvious 0, disputed 0. Nothing broke on the obvious cases.
-                  The intervals overlap (0.55-0.95 vs 0.76-1.00), so I base the decision on
-                  where the misses went, not on 10 vs 12.
+                  The intervals overlap (0.55-0.95 vs 0.76-1.00), so the decision is based
+                  on where the misses went, not on 10 vs 12.
 What we do:       escalation wording (ESC-J01…J05): judge, rubric.v2, blocks release.
                   The kit runner judges only the last of the 5 live answers (runner.py:57),
-                  so today one answer decides. The rule I want is that a case FAILS if any of
+                  so today one answer decides. The intended rule is that a case FAILS if any of
                   the 5 answers FAILS. That needs a runner change.
                   Disputed cases where the 5 runs split (for example Sonnet LB-10 PPPFF) go
                   to a human.
