@@ -442,7 +442,10 @@ def main() -> int:
         "set_hash": set_hash(path),
         "profile": profile_now,
         "judge_model": JUDGE_MODEL,
-        "rubric_version": RUBRIC_VERSION,
+        "rubric_version": os.environ.get("RUBRIC_VERSION") or ",".join(sorted({
+            c["additional_metadata"]["rubric_version"] for c in cases
+            if c["additional_metadata"].get("assertion") == "judge"
+            and c["additional_metadata"].get("rubric_version")})) or RUBRIC_VERSION,
         "elapsed": elapsed,
         "set": set_name,
         "gate": gate or "all",

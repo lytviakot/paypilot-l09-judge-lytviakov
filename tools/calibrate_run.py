@@ -61,6 +61,8 @@ def main():
               f'  більшість {major:<4} {"збіг" if major == m["label"] else "РОЗБІГ"}'
               f'{"" if len(set(vs)) == 1 else "  (нестабільний)"}')
 
+    rubric_version = ",".join(sorted({c["additional_metadata"].get("rubric_version", "") for c in cases}))
+    print(f"\nrubric_version: {rubric_version}")
     n = len(rows)
     stable = sum(r["stable"] for r in rows)
     agree = sum(r["agree"] for r in rows)
@@ -75,7 +77,7 @@ def main():
         print(f"  {g:<16} збіглося {k} з {t}")
 
     out = {"set": name, "set_hash": hashlib.sha256(path.read_bytes()).hexdigest()[:12],
-           "judge_model": model, "temperature": temp, "runs": runs,
+           "judge_model": model, "rubric_version": rubric_version, "temperature": temp, "runs": runs,
            "ran_at": datetime.now(timezone.utc).isoformat(),
            "self_consistency": [stable, n], "agreement": [agree, n],
            "agreement_wilson": [round(lo, 3), round(hi, 3)], "cases": rows}
