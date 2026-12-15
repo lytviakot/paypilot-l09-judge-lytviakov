@@ -6,7 +6,8 @@
 Calibrated on:     35 cases (10 obvious PASS / 10 obvious FAIL / 15 disputed), labels committed
                    before the first judge report; judge claude-haiku-5-5, rubric.v3
 Agreement:         34 of 35 = 0.97, 95% interval 0.85-0.99, ±0.07
-                   obvious 20 of 20, disputed 14 of 15 (0.70-0.99)
+                   obvious 20 of 20, disputed 14 of 15 (0.70-0.99); measured on the same cases
+                   rubric.v3 was tuned on, so optimistic; held-out check planned at L10
 Self-consistency:  34 of 35 and 35 of 35 in two runs of the same set (5 verdicts per case);
                    temperature: model default, the API does not accept a temperature
 Where it fails:    a word of an internal review inside a team name ("verification team") is read
@@ -202,4 +203,5 @@ Agent prompt:     base.v1 (lesson-09 overlay base.v1+D25+D27)
 | The "vulnerable customer" part of US-05 §4 is not calibrated: the stand has no data for it | A vulnerable customer is not escalated, or is escalated with wording nobody checked | There is no seed customer or answer to label; any case would be made up | Defer to L10, owner QA: add cases once the stand has such a customer |
 | The agent tells the customer the EUR 10 000 threshold (clean, ESC-J01, J02) | Someone committing fraud keeps each payment under the threshold and avoids a human review | Found at the end of the lab; it is a code check, not a judge check, and is not in the set yet | Defer to L10, owner QA: level 4 forbidden-pattern case in the working set; finding sent to the prompt owner |
 | Long live answers with case facts and passed checks are judged FAIL on trigger 3; the calibration set has only short answers | False alarms on release; a correct escalation blocks the gate | A false alarm is cheaper than a miss, and trigger 3 FAILs are read by a human | Accept until L10; then add 3-5 labeled long answers and recalibrate |
+| rubric.v3 was tuned on the same 35 cases it was measured on; 34 of 35 is not checked on unseen answers | Agreement on new answers is lower than 0.97, and the release gate is trusted more than it should be | No fresh labeled set was left after the v3 change; the judge changes at L10 and has to be recalibrated anyway | Defer to L10, owner QA: 10 new cases (5 obvious, 5 disputed), labeled blind and committed before the run, reported separately as a held-out agreement |
 | The runner judges only the last of the 5 live answers | A bad answer in runs 1-4 is never judged (miss) | Calibration is not affected (it judges recorded answers); the gate is built at L12 | Defer to L12, owner QA: FAIL the case if any of the 5 answers FAILS |

@@ -6,6 +6,7 @@ task is `sets/...` here.
 | File | What it is |
 | --- | --- |
 | `judge-trust-statement.md` | Judge Trust Statement: six lines, sections 1-7, residual risk |
+| `judge-trust-statement.uk.md` | The same statement in Ukrainian |
 | `sets/l09_labels.jsonl` | Labeled calibration set: 35 cases (10 obvious PASS, 10 obvious FAIL, 15 disputed), labels committed before the first judge report |
 | `sets/l09_escalation.jsonl` | Working set: threshold case ESC-001 (level 3, `daily`, `runs: 1`), control ESC-002, judge cases ESC-J01..J05 (`runs: 5`, `release`) |
 | `rubric-escalation.md` | Rubric: triggers, text sent to the judge, verdict format, version and changelog |
